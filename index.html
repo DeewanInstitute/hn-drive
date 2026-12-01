@@ -177,7 +177,9 @@ const store = {
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 };
-let settings = Object.assign({hints:true, rate:0.95}, store.get("htd.settings",{}));
+let settings = Object.assign({hints:true, voice:"slow"}, store.get("htd.settings",{}));
+const RATES={slow:0.72,medium:0.82,normal:0.92};
+const rateNow=()=>RATES[settings.voice]||RATES.slow;
 function saveSettings(){store.set("htd.settings",settings)}
 function toast(msg){let t=$(".toast");if(!t){t=document.createElement("div");t.className="toast";t.setAttribute("role","status");document.body.appendChild(t)}t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2600)}
 
@@ -189,7 +191,7 @@ function say(text,{rate,soft}={}){
   if(!("speechSynthesis" in window))return;
   const u=new SpeechSynthesisUtterance(text);
   u.lang="de-DE"; if(deVoice)u.voice=deVoice;
-  u.rate=rate||settings.rate; u.volume=soft?0.8:1; u.pitch=soft?1.1:1;
+  u.rate=rate||rateNow(); u.volume=soft?0.8:1; u.pitch=soft?1.1:1;
   try{speechSynthesis.speak(u)}catch(e){}
 }
 function hush(){try{speechSynthesis.cancel()}catch(e){}}
@@ -289,6 +291,7 @@ function home(){
       <div class="row"><button class="btn" id="veh">Vehicle questions</button><button class="btn" id="hist">Past drives</button></div>
       <div class="row"><button class="btn small" id="sim">Practice at home</button><a class="btn small" href="${GMAPS}" target="_blank" rel="noopener">Open in Google Maps</a></div>
     </div>
+    <div class="selfq"><div>Voice speed</div><div class="seg" id="vs">${["slow","medium","normal"].map(v=>`<button data-v="${v}" aria-pressed="${settings.voice===v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join("")}</div></div>
     <div class="toggle"><div>Coach reminders<small>Spoken mirror, indicator and shoulder-check cues after each instruction</small></div><button class="switch" id="hints" role="switch" aria-checked="${settings.hints}" aria-label="Coach reminders"></button></div>
   </section>`;
   const ov=$("#ov");requestAnimationFrame(()=>drawMap(ov,{}));
@@ -296,6 +299,7 @@ function home(){
   $("#sim").onclick=()=>startDrive(true);
   $("#veh").onclick=()=>vehicle(null);
   $("#hist").onclick=history;
+  app.querySelectorAll("#vs button").forEach(b=>b.onclick=()=>{settings.voice=b.dataset.v;saveSettings();app.querySelectorAll("#vs button").forEach(x=>x.setAttribute("aria-pressed",x===b));hush();say("Bitte an der nächsten Kreuzung rechts abbiegen.")});
   $("#hints").onclick=e=>{settings.hints=!settings.hints;saveSettings();e.currentTarget.setAttribute("aria-checked",settings.hints)};
 }
 
